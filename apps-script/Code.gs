@@ -49,14 +49,14 @@ function doPost(e) {
     });
 
     var idx = {
-      date: headers.indexOf("date"),
-      meal: headers.indexOf("meal"),
-      portion: headers.indexOf("portion"),
-      calories: headers.indexOf("calories"),
-      protein: headers.indexOf("protein_g"),
-      carbs: headers.indexOf("carbs_g"),
-      fat: headers.indexOf("fat_g"),
-      notes: headers.indexOf("notes")
+      date: findCol(headers, ["date"]),
+      meal: findCol(headers, ["meal", "food", "item"]),
+      portion: findCol(headers, ["portion", "serving", "amount"]),
+      calories: findCol(headers, ["calories", "kcal", "cal"]),
+      protein: findCol(headers, ["protein", "protein_g", "protein (g)", "p"]),
+      carbs: findCol(headers, ["carbs", "carbs_g", "carbohydrates", "carbs (g)", "c"]),
+      fat: findCol(headers, ["fat", "fat_g", "fats", "fat (g)", "f"]),
+      notes: findCol(headers, ["notes", "note"])
     };
 
     if (idx.date < 0 || idx.meal < 0 || idx.calories < 0) {
@@ -94,6 +94,14 @@ function doPost(e) {
 
 function doGet() {
   return jsonOut({ ok: false, error: "Use POST with password." });
+}
+
+function findCol(headers, names) {
+  for (var i = 0; i < names.length; i++) {
+    var idx = headers.indexOf(names[i]);
+    if (idx >= 0) return idx;
+  }
+  return -1;
 }
 
 function toNumber(v) {

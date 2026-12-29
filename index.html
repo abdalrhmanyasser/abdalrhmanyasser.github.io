@@ -364,10 +364,12 @@
         const rows = parseCSV(text);
         if (rows.length < 2) throw Error("CSV has no data rows.");
         const h = rows[0].map(v => v.replace(/^\uFEFF/, "").toLowerCase().trim());
+        const findCol = names => { for (const n of names) { const i = h.indexOf(n); if (i >= 0) return i; } return -1; };
         const ix = {
-          date: h.indexOf("date"), meal: h.indexOf("meal"), portion: h.indexOf("portion"),
-          calories: h.indexOf("calories"), protein: h.indexOf("protein_g"),
-          carbs: h.indexOf("carbs_g"), fat: h.indexOf("fat_g"), notes: h.indexOf("notes")
+          date: findCol(["date"]), meal: findCol(["meal", "food", "item"]), portion: findCol(["portion", "serving", "amount"]),
+          calories: findCol(["calories", "kcal", "cal"]), protein: findCol(["protein", "protein_g", "protein (g)", "p"]),
+          carbs: findCol(["carbs", "carbs_g", "carbohydrates", "carbs (g)", "c"]), fat: findCol(["fat", "fat_g", "fats", "fat (g)", "f"]),
+          notes: findCol(["notes", "note"])
         };
         if (ix.date < 0 || ix.meal < 0 || ix.calories < 0) throw Error("Missing required columns: Date, Meal, Calories.");
         const num = v => { const n = parseFloat(String(v ?? "").replace(/[^0-9.-]/g, "")); return Number.isFinite(n) ? n : 0; };
