@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f7f5f0">
+  <meta name="description" content="Private daily calorie and meal ledger.">
+  <title>Daily Intake Ledger</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Plus+Jakarta+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:light;--paper:#f7f5f0;--surface:#efede6;--ink:#1a1a1a;--muted:#6b665c;--line:#d8d3c8;--accent:#c85a32;--serif:"Instrument Serif",Georgia,serif;--sans:"Plus Jakarta Sans",Arial,sans-serif;--mono:"Space Mono",monospace}
+    *,*::before,*::after{box-sizing:border-box}
+    [hidden]{display:none !important}
+    body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans)}
+    button,input{font:inherit;color:inherit}
+    button{cursor:pointer}
+    button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+    /* Lock screen */
+    .lock-wrap{min-height:100dvh;display:grid;place-items:center;padding:24px}
+    .lock-card{width:min(100%,460px);border:1px solid var(--ink);background:var(--paper);padding:36px 32px}
+    .lock-card h1{font:400 clamp(2.4rem,6vw,3.4rem)/.94 var(--serif);letter-spacing:-.03em;margin:0 0 10px}
+    .lock-sub{color:var(--muted);font-size:.9rem;margin-bottom:24px}
+    .lock-banner{padding:10px 12px;border:1px solid var(--accent);background:var(--surface);font:.68rem/1.5 var(--mono);color:var(--ink);margin-bottom:18px}
+    .lock-form{display:grid;gap:14px}
+    .field-label{display:block;margin-bottom:6px;font-family:var(--mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+    .field-input{width:100%;padding:11px 12px;border:1px solid var(--line);background:var(--paper);font:.8rem var(--mono)}
+    .field-input:focus{border-color:var(--ink);outline:none}
+    .lock-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:4px}
+    .lock-btn{border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:11px 18px;font:.72rem var(--mono);letter-spacing:.06em;text-transform:uppercase}
+    .lock-btn:disabled{opacity:.55;cursor:wait}
+    .lock-link{border:0;background:none;padding:0;font:.68rem var(--mono);color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+    .lock-link:hover{color:var(--ink)}
+    .lock-err{min-height:1.2em;font:.7rem var(--mono);color:var(--accent);margin-top:4px}
+    .lock-note{margin-top:20px;padding-top:16px;border-top:1px solid var(--line);font:.68rem/1.5 var(--mono);color:var(--muted)}
+
+    /* Main ledger */
+    .shell{max-width:1320px;margin:auto;padding:28px 20px 72px}
+    .masthead{display:flex;justify-content:space-between;align-items:end;gap:24px;padding-bottom:24px;border-bottom:1px solid var(--ink)}
+    .kicker,.mono,.meta,.label{font-family:var(--mono);font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+    .kicker{margin-bottom:8px}
+    .dot{color:var(--accent)}
+    h1,h2,p{margin:0}
+    .masthead h1{font:400 clamp(3rem,7vw,5.2rem)/.92 var(--serif);letter-spacing:-.03em}
+    .controls{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+    .target{display:flex;align-items:center;gap:8px;border:1px solid var(--line);padding:8px 12px;font:.7rem var(--mono);color:var(--muted)}
+    .target input{width:5ch;border:0;background:none;text-align:right;font:700 .8rem var(--mono);outline:0}
+    .status,.refresh,.action,.lock-out{border:1px solid var(--ink);background:transparent;padding:9px 12px;font:.68rem var(--mono);letter-spacing:.05em;text-transform:uppercase}
+    .status.live{border-color:var(--accent);color:var(--accent)}
+    .refresh{display:none;border-color:var(--line)}
+    .refresh.visible{display:inline-block}
+    .lock-out{border-color:var(--line);color:var(--muted)}
+    .lock-out:hover{border-color:var(--ink);color:var(--ink)}
+    .drawer{display:none;padding:20px;background:var(--surface);border-bottom:1px solid var(--ink)}
+    .drawer.open{display:block}
+    .drawer-grid{display:grid;grid-template-columns:minmax(200px,1fr) auto auto auto;align-items:end;gap:10px}
+    .label{display:block;margin-bottom:6px}
+    .url{width:100%;padding:10px;border:1px solid var(--line);background:var(--paper);font:.75rem var(--mono)}
+    .action.primary{background:var(--ink);color:var(--paper)}
+    .feedback{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font:.68rem var(--mono);color:var(--muted)}
+    .feedback.error{color:var(--accent)}
+    .day-strip{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:17px 0;border-bottom:1px solid var(--line)}
+    .tabs{display:flex;flex-wrap:wrap;gap:7px}
+    .tab{display:flex;align-items:center;gap:10px;border:1px solid var(--line);padding:8px 12px;background:transparent;font:.72rem var(--mono)}
+    .tab.active{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+    .tab small{opacity:.75}
+    .filter,.search{padding:9px 11px;border:1px solid var(--line);background:var(--paper);font:.7rem var(--mono)}
+    .filter{width:175px}
+    .split{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(260px,1fr);border-bottom:1px solid var(--ink)}
+    .main,.side{padding:36px 0}
+    .main{padding-right:42px;border-right:1px solid var(--line)}
+    .side{padding-left:42px}
+    .section-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-bottom:10px;margin-bottom:20px;border-bottom:1px solid var(--ink)}
+    h2{font:400 1.85rem/1 var(--serif)}
+    .hero{margin-bottom:40px}
+    .hero-top{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}
+    .delta{color:var(--accent);font:700 .7rem var(--mono)}
+    .delta.met{color:var(--ink)}
+    .figures{display:flex;align-items:baseline;flex-wrap:wrap;gap:16px;margin-bottom:18px}
+    .big{font:400 clamp(4.2rem,9vw,6.4rem)/.85 var(--serif);letter-spacing:-.035em}
+    .goal{font:.9rem var(--mono);color:var(--muted)}
+    .track{height:3px;background:var(--line)}
+    .fill{height:100%;background:var(--ink);transition:width .3s}
+    .fill.over{background:var(--accent)}
+    .meal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:17px 0;border-bottom:1px solid var(--line)}
+    .meal-name,.archive-name{font-weight:600}
+    .portion{margin-left:6px;color:var(--muted);font:.68rem var(--mono)}
+    .notes{margin-top:4px;color:var(--muted);font-size:.84rem}
+    .meal-right{text-align:right}
+    .kcal{font:700 .9rem var(--mono);white-space:nowrap}
+    .kcal small{color:var(--muted);font-weight:400}
+    .macros{color:var(--muted);font:.65rem var(--mono);white-space:nowrap}
+    .macro-row{padding:13px 0;border-bottom:1px solid var(--line)}
+    .macro-top{display:flex;justify-content:space-between;margin-bottom:7px}
+    .macro-bar{height:5px;border:1px solid var(--line);background:var(--surface)}
+    .macro-fill{height:100%;background:var(--ink)}
+    .macro-fill.protein{background:var(--accent)}
+    .macro-fill.fat{background:var(--muted)}
+    .insights{margin-top:32px;padding:20px;border:1px solid var(--line);background:var(--surface)}
+    .insights h3{margin:0 0 12px;color:var(--accent);font:.68rem var(--mono);letter-spacing:.09em;text-transform:uppercase}
+    .insights ul{display:grid;gap:10px;margin:0;padding:0;list-style:none;font-size:.83rem}
+    .insights li{padding-left:14px;position:relative}
+    .insights li:before{position:absolute;left:0;content:"—";color:var(--muted)}
+    .lower,.archive{padding-top:38px}
+    .chart-wrap{position:relative;padding:16px;border:1px solid var(--line)}
+    svg{display:block;width:100%;height:230px;overflow:visible}
+    .tooltip{position:absolute;z-index:2;pointer-events:none;opacity:0;padding:8px 12px;background:var(--ink);color:var(--paper);font:.67rem/1.5 var(--mono);white-space:nowrap;transform:translate(-50%,-100%)}
+    .tooltip.show{opacity:1}
+    .archive-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+    .search{width:min(100%,340px)}
+    .archive-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
+    .archive-card{display:flex;justify-content:space-between;gap:12px;padding:15px 12px;border-bottom:1px solid var(--line)}
+    .archive-card:nth-child(odd){border-right:1px solid var(--line)}
+    .archive-card:hover{background:var(--surface)}
+    .archive-name{font-size:.88rem}
+    .archive-portion,.archive-macros{font:.67rem var(--mono)}
+    .archive-portion,.sub{color:var(--muted)}
+    .archive-macros{text-align:right;white-space:nowrap}
+    .sub{display:block;margin-top:4px}
+    .empty{grid-column:1/-1;padding:28px;text-align:center;color:var(--muted);font:.7rem var(--mono)}
+    .footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font:.64rem var(--mono)}
+
+    @media(max-width:800px){
+      .masthead{align-items:flex-start;flex-direction:column}
+      .controls{justify-content:flex-start}
+      .split{grid-template-columns:1fr}
+      .main{padding-right:0;border-right:0}
+      .side{padding:28px 0;border-top:1px solid var(--line)}
+      .drawer-grid{grid-template-columns:1fr}
+      .action{justify-self:start}
+    }
+    @media(max-width:520px){
+      .lock-card{padding:28px 22px}
+      .shell{padding:22px 16px 48px}
+      .hero-top{align-items:flex-start;flex-direction:column}
+      .archive-grid{grid-template-columns:1fr}
+      .archive-card:nth-child(odd){border-right:0}
+      .archive-toolbar{align-items:stretch;flex-direction:column}
+      .search{width:100%}
+      .feedback{flex-direction:column}
+      .meal{gap:8px}
+      .meal-macros{white-space:normal}
+    }
+  </style>
+</head>
+<body>
+  <section class="lock-wrap" id="lockScreen" aria-label="Password required">
+    <div class="lock-card">
+      <div class="kicker">PRIVATE LEDGER <span class="dot">·</span> ENCRYPTED ACCESS</div>
+      <h1>Daily Intake Ledger</h1>
+      <p class="lock-sub" id="lockSubtitle">Enter your password to unlock your private nutrition data.</p>
+      <div class="lock-banner" id="hashBanner" hidden>Encrypted setup link detected. Enter your password to decrypt and save it to this browser.</div>
+      <form class="lock-form" id="lockForm">
+        <div>
+          <label class="field-label" for="lockPassword">Password</label>
+          <input class="field-input" id="lockPassword" type="password" autocomplete="current-password" required placeholder="Enter password">
+        </div>
+        <div id="setupUrlWrap" hidden>
+          <label class="field-label" for="setupUrl">Private Endpoint / Sheet URL (optional)</label>
+          <input class="field-input" id="setupUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <div class="lock-err" id="lockErr" role="alert"></div>
+        <div class="lock-actions">
+          <button class="lock-btn" id="unlockBtn" type="submit">Unlock</button>
+          <button class="lock-link" id="toggleSetupUrl" type="button">First-time setup?</button>
+          <button class="lock-link" id="resetVaultBtn" type="button" hidden>Reset saved vault</button>
+        </div>
+      </form>
+      <p class="lock-note">No meal data, spreadsheet URLs, or passwords are stored in this repository. Local state is encrypted in your browser with AES-256-GCM.</p>
+    </div>
+  </section>
+
+  <main class="shell" id="appShell" hidden>
+    <header class="masthead">
+      <div><div class="kicker"><span id="range">NO DATES</span> <span class="dot">·</span> <span id="activeKicker">EMPTY LEDGER</span></div><h1>Daily Intake Ledger</h1></div>
+      <div class="controls">
+        <label class="target">TARGET <input id="target" type="number" min="1000" max="8000" step="50" value="2650" aria-label="Daily calorie target"> KCAL</label>
+        <button class="status" id="status" type="button" aria-expanded="false" aria-controls="drawer"><span id="statusText">NOT CONNECTED · SETUP</span></button>
+        <button class="refresh" id="refresh" type="button">Refresh</button>
+        <button class="lock-out" id="lockBtn" type="button">Lock</button>
+      </div>
+    </header>
+    <section class="drawer" id="drawer" aria-label="Private sheet connection">
+      <div class="drawer-grid">
+        <label><span class="label">Private Apps Script URL (recommended) or CSV URL</span><input class="url" id="sheetUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec"></label>
+        <button class="action primary" id="sync" type="button">Sync Now</button>
+        <button class="action" id="copyLink" type="button">Copy Setup Link</button>
+        <button class="action" id="clearConn" type="button">Disconnect</button>
+      </div>
+      <div class="feedback" id="feedback"><span id="feedbackText">Stored encrypted in this browser only. Use Apps Script to keep your Google Sheet completely private.</span><span id="lastSync"></span></div>
+    </section>
+    <section class="day-strip" aria-label="Select date"><div class="tabs" id="tabs"></div><input class="filter" id="dateFilter" type="search" placeholder="Filter dates (YYYY-MM…)" aria-label="Filter dates"></section>
+    <div class="split">
+      <div class="main">
+        <section class="hero" aria-label="Selected day calorie summary">
+          <div class="hero-top"><span class="mono" id="heroDate"></span><span class="delta" id="delta"></span></div>
+          <div class="figures"><div class="big" id="calories"></div><div class="goal" id="goal"></div></div>
+          <div class="track"><div class="fill" id="progress"></div></div>
+        </section>
+        <section aria-labelledby="ledger-heading"><div class="section-head"><h2 id="ledger-heading">Day's Meal Ledger</h2><span class="meta" id="mealCount"></span></div><div id="meals"></div></section>
+      </div>
+      <aside class="side">
+        <section><div class="section-head"><h2>Macro Architecture</h2><span class="meta">GRAMS · % KCAL</span></div><div id="macroRows"></div></section>
+        <section class="insights"><h3>Quick Insights</h3><ul id="insights"></ul></section>
+      </aside>
+    </div>
+    <section class="lower"><div class="section-head"><h2>Multi-Day Calorie Trend</h2><span class="meta">CLICK A BAR TO INSPECT DAY</span></div><div class="chart-wrap" id="chartWrap"><svg id="chart" role="img" aria-label="Daily calorie trend chart"></svg><div class="tooltip" id="tooltip"></div></div></section>
+    <section class="archive"><div class="archive-toolbar"><h2>Reusable Meals Archive</h2><input class="search" id="search" type="search" placeholder="Search logged meals…" aria-label="Search logged meals"></div><div class="archive-grid" id="archive"></div></section>
+    <footer class="footer"><span>DAILY INTAKE LEDGER · ZERO-KNOWLEDGE STATIC CLIENT</span><span id="source">SOURCE: NOT CONNECTED</span></footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const VAULT_KEY = "daily_ledger_vault_v2";
+      const LEGACY_KEYS = ["daily_ledger_sheet_csv_url_v1", "daily_ledger_target_kcal_v1"];
+      const PBKDF2_ITERS = 300000;
+      const $ = id => document.getElementById(id);
+
+      // Clean up any legacy plaintext keys from earlier versions
+      try { LEGACY_KEYS.forEach(k => localStorage.removeItem(k)); } catch {}
+
+      const state = {
+        unlocked: false,
+        password: "",
+        url: "",
+        target: 2650,
+        rows: [],
+        active: "",
+        dateFilter: "",
+        query: "",
+        live: false
+      };
+
+      // --- Web Crypto AES-256-GCM + PBKDF2 ---
+      const enc = new TextEncoder();
+      const decText = new TextDecoder();
+
+      function toB64Url(bytes) {
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      function fromB64Url(str) {
+        const pad = str.length % 4 ? "=".repeat(4 - (str.length % 4)) : "";
+        const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/") + pad);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      async function deriveKey(password, salt) {
+        const baseKey = await crypto.subtle.importKey(
+          "raw",
+          enc.encode(password),
+          "PBKDF2",
+          false,
+          ["deriveKey"]
+        );
+        return crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt, iterations: PBKDF2_ITERS, hash: "SHA-256" },
+          baseKey,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["encrypt", "decrypt"]
+        );
+      }
+
+      async function encryptPayload(obj, password) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveKey(password, salt);
+        const ct = await crypto.subtle.encrypt(
+          { name: "AES-GCM", iv },
+          key,
+          enc.encode(JSON.stringify(obj))
+        );
+        return `v1.${toB64Url(salt)}.${toB64Url(iv)}.${toB64Url(new Uint8Array(ct))}`;
+      }
+
+      async function decryptPayload(token, password) {
+        const parts = String(token || "").split(".");
+        if (parts.length !== 4 || parts[0] !== "v1") throw Error("Invalid vault format.");
+        const salt = fromB64Url(parts[1]);
+        const iv = fromB64Url(parts[2]);
+        const ct = fromB64Url(parts[3]);
+        const key = await deriveKey(password, salt);
+        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+        return JSON.parse(decText.decode(plain));
+      }
+
+      function getSavedVault() {
+        try { return localStorage.getItem(VAULT_KEY) || ""; } catch { return ""; }
+      }
+
+      async function saveVault() {
+        if (!state.unlocked || !state.password) return;
+        const token = await encryptPayload(
+          { url: state.url, target: state.target, cachedRows: state.rows },
+          state.password
+        );
+        try { localStorage.setItem(VAULT_KEY, token); } catch {}
+      }
+
+      function readHashToken() {
+        const m = location.hash.match(/^#v=([A-Za-z0-9\-_.]+)$/);
+        return m ? m[1] : "";
+      }
+
+      // --- Formatting & Parsing ---
+      const fmt = n => Math.round(n).toLocaleString("en-US");
+      const dec = n => Number.isInteger(Math.round(n * 10) / 10) ? String(Math.round(n * 10) / 10) : (Math.round(n * 10) / 10).toFixed(1);
+      const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+      function dateShort(s) {
+        const d = new Date(`${s}T00:00:00Z`);
+        return Number.isNaN(+d) ? s : `${d.toLocaleString("en-US", { month: "short", timeZone: "UTC" })} ${d.getUTCDate()}`;
+      }
+
+      function dateFull(s) {
+        const d = new Date(`${s}T00:00:00Z`);
+        return Number.isNaN(+d) ? s.toUpperCase() : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).toUpperCase();
+      }
+
+      function days() {
+        const map = new Map();
+        for (const m of state.rows) {
+          if (!map.has(m.date)) map.set(m.date, { date: m.date, meals: [], calories: 0, protein: 0, carbs: 0, fat: 0 });
+          const d = map.get(m.date);
+          d.meals.push(m);
+          for (const k of ["calories", "protein", "carbs", "fat"]) d[k] += m[k];
+        }
+        return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      function parseCSV(text) {
+        const rows = []; let row = [], field = "", quoted = false;
+        for (let i = 0; i < text.length; i++) {
+          const c = text[i], next = text[i + 1];
+          if (quoted) {
+            if (c === '"' && next === '"') { field += '"'; i++; }
+            else if (c === '"') quoted = false;
+            else field += c;
+          } else if (c === '"') quoted = true;
+          else if (c === ",") { row.push(field.trim()); field = ""; }
+          else if (c === "\n" || c === "\r") {
+            if (c === "\r" && next === "\n") i++;
+            row.push(field.trim());
+            if (row.some(Boolean)) rows.push(row);
+            row = []; field = "";
+          } else field += c;
+        }
+        if (field || row.length) { row.push(field.trim()); if (row.some(Boolean)) rows.push(row); }
+        return rows;
+      }
+
+      function csvEntries(text) {
+        const rows = parseCSV(text);
+        if (rows.length < 2) throw Error("CSV has no data rows.");
+        const h = rows[0].map(v => v.replace(/^\uFEFF/, "").toLowerCase().trim());
+        const ix = {
+          date: h.indexOf("date"), meal: h.indexOf("meal"), portion: h.indexOf("portion"),
+          calories: h.indexOf("calories"), protein: h.indexOf("protein_g"),
+          carbs: h.indexOf("carbs_g"), fat: h.indexOf("fat_g"), notes: h.indexOf("notes")
+        };
+        if (ix.date < 0 || ix.meal < 0 || ix.calories < 0) throw Error("Missing required columns: Date, Meal, Calories.");
+        const num = v => { const n = parseFloat(String(v ?? "").replace(/[^0-9.-]/g, "")); return Number.isFinite(n) ? n : 0; };
+        const result = rows.slice(1).map(r => ({
+          date: (r[ix.date] || "").trim(),
+          meal: (r[ix.meal] || "").trim(),
+          portion: ix.portion < 0 ? "" : (r[ix.portion] || "").trim(),
+          calories: num(r[ix.calories]),
+          protein: ix.protein < 0 ? 0 : num(r[ix.protein]),
+          carbs: ix.carbs < 0 ? 0 : num(r[ix.carbs]),
+          fat: ix.fat < 0 ? 0 : num(r[ix.fat]),
+          notes: ix.notes < 0 ? "" : (r[ix.notes] || "").trim()
+        })).filter(m => m.date && m.meal);
+        if (!result.length) throw Error("No valid meal rows found.");
+        return result;
+      }
+
+      function isAppsScriptUrl(url) {
+        return /script\.google\.com|script\.googleusercontent\.com/i.test(url);
+      }
+
+      async function fetchRemoteRows(url, password) {
+        if (isAppsScriptUrl(url)) {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ password })
+          });
+          if (!response.ok) throw Error(`HTTP ${response.status} from Apps Script.`);
+          const data = await response.json();
+          if (!data || !data.ok) throw Error(data?.error || "Authentication failed.");
+          return Array.isArray(data.rows) ? data.rows : [];
+        }
+        const response = await fetch(`${url}${url.includes("?") ? "&" : "?"}_ts=${Date.now()}`);
+        if (!response.ok) throw Error(`HTTP ${response.status} — verify the Sheet is published as CSV.`);
+        return csvEntries(await response.text());
+      }
+
+      // --- Rendering ---
+      function render() {
+        if (!state.unlocked) return;
+        const list = days();
+        if (!list.some(d => d.date === state.active)) state.active = list.at(-1)?.date || "";
+
+        $("source").textContent = state.live
+          ? (isAppsScriptUrl(state.url) ? "SOURCE: PRIVATE APPS SCRIPT" : "SOURCE: ENCRYPTED CSV URL")
+          : (state.rows.length ? "SOURCE: ENCRYPTED LOCAL CACHE" : "SOURCE: NOT CONNECTED");
+        $("status").classList.toggle("live", state.live);
+        $("statusText").textContent = state.live ? "PRIVATE SHEET · SYNCED" : (state.url ? "OFFLINE · CACHED" : "NOT CONNECTED · SETUP");
+        $("refresh").classList.toggle("visible", Boolean(state.url));
+        $("range").textContent = list.length ? `${dateShort(list[0].date).toUpperCase()}${list.length > 1 ? ` — ${dateShort(list.at(-1).date).toUpperCase()} (${list.length} DAYS)` : " (1 DAY)"}` : "NO DATES";
+        $("activeKicker").textContent = state.active ? `ACTIVE: ${dateFull(state.active)}` : "EMPTY LEDGER";
+
+        const filtered = list.filter(d => `${d.date} ${dateShort(d.date)}`.toLowerCase().includes(state.dateFilter.toLowerCase()));
+        $("tabs").innerHTML = filtered.length
+          ? filtered.map(d => `<button type="button" class="tab${d.date === state.active ? " active" : ""}" data-date="${esc(d.date)}"><span>${esc(dateShort(d.date))}</span><small>${fmt(d.calories)}</small></button>`).join("")
+          : '<span class="meta">No matching dates</span>';
+        $("tabs").querySelectorAll("[data-date]").forEach(b => b.addEventListener("click", () => { state.active = b.dataset.date; render(); }));
+
+        const d = list.find(x => x.date === state.active);
+        if (!d) {
+          $("heroDate").textContent = "NO DATA";
+          $("calories").textContent = "0";
+          $("goal").textContent = `/ ${fmt(state.target)} kcal`;
+          $("delta").textContent = "Connect your private sheet to load meals";
+          $("delta").classList.remove("met");
+          $("progress").style.width = "0%";
+          $("progress").classList.remove("over");
+          $("mealCount").textContent = "0 ENTRIES";
+          $("meals").innerHTML = '<p class="empty">No meal data loaded yet. Open Setup above to connect your private Google Apps Script.</p>';
+          $("macroRows").innerHTML = "";
+          $("insights").innerHTML = "<li>Connect your private endpoint to see daily insights.</li>";
+          renderChart(list);
+          renderArchive();
+          return;
+        }
+
+        const diff = Math.round(d.calories - state.target);
+        const pct = Math.min(100, Math.round(d.calories / state.target * 100));
+        $("heroDate").textContent = dateFull(d.date);
+        $("calories").textContent = fmt(d.calories);
+        $("goal").textContent = `/ ${fmt(state.target)} kcal`;
+        $("delta").textContent = diff < 0 ? `${fmt(diff)} kcal to target` : diff === 0 ? "Exact target met" : `+${fmt(diff)} kcal above target`;
+        $("delta").classList.toggle("met", diff >= 0);
+        $("progress").style.width = `${pct}%`;
+        $("progress").classList.toggle("over", diff > 0);
+        $("mealCount").textContent = `${d.meals.length} ${d.meals.length === 1 ? "ENTRY" : "ENTRIES"}`;
+        $("meals").innerHTML = d.meals.map(m => `<article class="meal"><div><div class="meal-name">${esc(m.meal)}${m.portion ? `<span class="portion">(${esc(m.portion)})</span>` : ""}</div>${m.notes ? `<p class="notes">${esc(m.notes)}</p>` : ""}</div><div class="meal-right"><div class="kcal">${fmt(m.calories)} <small>kcal</small></div><div class="macros">${dec(m.protein)}g P · ${dec(m.carbs)}g C · ${dec(m.fat)}g F</div></div></article>`).join("");
+
+        const macroK = [d.protein * 4, d.carbs * 4, d.fat * 9];
+        const total = macroK.reduce((a, b) => a + b, 0) || 1;
+        const p = Math.round(macroK[0] / total * 100);
+        const c = Math.round(macroK[1] / total * 100);
+        const f = Math.max(0, 100 - p - c);
+        $("macroRows").innerHTML = [["Protein", d.protein, p, "protein"], ["Carbohydrates", d.carbs, c, ""], ["Fat", d.fat, f, "fat"]].map(([name, g, share, cls]) => `<div class="macro-row"><div class="macro-top"><span class="label">${name}</span><span class="mono">${dec(g)}g <span class="meta">${share}%</span></span></div><div class="macro-bar"><div class="macro-fill ${cls}" style="width:${share}%"></div></div></div>`).join("");
+
+        const delta = state.target - d.calories;
+        const proteinPct = d.calories ? Math.round(d.protein * 4 / d.calories * 100) : 0;
+        const largest = d.meals.reduce((a, b) => !a || b.calories > a.calories ? b : a, null);
+        const notes = [];
+        notes.push(delta > 50 ? `${fmt(delta)} kcal short of your daily target.` : delta < -150 ? `${fmt(Math.abs(delta))} kcal above target.` : `Right on your ${fmt(state.target)} kcal daily mark.`);
+        notes.push(d.protein < 90 ? `Protein is ${dec(d.protein)}g (${proteinPct}% of intake).` : `Strong protein intake at ${dec(d.protein)}g (${proteinPct}% of calories).`);
+        if (largest && d.calories) notes.push(`Largest meal: ${largest.meal} (${Math.round(largest.calories / d.calories * 100)}% of the day).`);
+        $("insights").innerHTML = notes.map(n => `<li>${esc(n)}</li>`).join("");
+
+        renderChart(list);
+        renderArchive();
+      }
+
+      function renderChart(list) {
+        const svg = $("chart"), W = 900, H = 230, pad = { t: 22, r: 18, b: 35, l: 58 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+        const max = Math.max(state.target * 1.18, ...list.map(d => d.calories * 1.12), 1000);
+        const ys = v => pad.t + ph - v / max * ph, slot = pw / Math.max(list.length, 5), bar = Math.min(54, slot * .52), ty = ys(state.target);
+        let out = `<line x1="${pad.l}" y1="${pad.t + ph}" x2="${W - pad.r}" y2="${pad.t + ph}" stroke="#1a1a1a"/><line x1="${pad.l}" y1="${ty}" x2="${W - pad.r}" y2="${ty}" stroke="#c85a32" stroke-dasharray="5 5"/><text x="${pad.l - 8}" y="${ty + 4}" text-anchor="end" fill="#c85a32" font-size="11">${fmt(state.target)}</text>`;
+        list.forEach((d, i) => {
+          const cx = pad.l + slot * i + slot / 2, y = ys(d.calories), active = d.date === state.active;
+          out += `<g data-date="${esc(d.date)}" style="cursor:pointer"><rect x="${cx - bar / 2}" y="${y}" width="${bar}" height="${Math.max(2, pad.t + ph - y)}" fill="${active ? "#c85a32" : "#1a1a1a"}"/><text x="${cx}" y="${H - 7}" text-anchor="middle" fill="#6b665c" font-size="11">${esc(dateShort(d.date))}</text></g>`;
+        });
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        svg.innerHTML = out;
+        svg.querySelectorAll("[data-date]").forEach(g => {
+          const d = list.find(x => x.date === g.dataset.date);
+          g.addEventListener("click", () => { state.active = d.date; render(); });
+          g.addEventListener("mouseenter", () => {
+            const r = g.getBoundingClientRect(), w = $("chartWrap").getBoundingClientRect(), t = $("tooltip");
+            t.innerHTML = `<strong>${esc(dateFull(d.date))}</strong><br>${fmt(d.calories)} kcal<br>${dec(d.protein)}g P · ${dec(d.carbs)}g C · ${dec(d.fat)}g F`;
+            t.style.left = `${r.left - w.left + r.width / 2}px`;
+            t.style.top = `${r.top - w.top - 6}px`;
+            t.classList.add("show");
+          });
+          g.addEventListener("mouseleave", () => $("tooltip").classList.remove("show"));
+        });
+      }
+
+      function renderArchive() {
+        const unique = new Map();
+        state.rows.forEach(m => { const k = m.meal.toLowerCase().trim(); if (!unique.has(k)) unique.set(k, m); });
+        const q = state.query.toLowerCase();
+        const items = [...unique.values()].filter(m => `${m.meal} ${m.notes} ${m.portion}`.toLowerCase().includes(q));
+        $("archive").innerHTML = items.length
+          ? items.map(m => `<article class="archive-card"><div><div class="archive-name">${esc(m.meal)}</div><div class="archive-portion">${esc(m.portion || "Standard portion")}</div></div><div class="archive-macros">${fmt(m.calories)} kcal<span class="sub">${dec(m.protein)}P · ${dec(m.carbs)}C · ${dec(m.fat)}F</span></div></article>`).join("")
+          : '<div class="empty">No meals match that search.</div>';
+      }
+
+      async function sync(url) {
+        if (!url) return;
+        $("feedback").classList.remove("error");
+        $("feedbackText").textContent = "Syncing private sheet…";
+        try {
+          const rows = await fetchRemoteRows(url, state.password);
+          state.rows = rows;
+          state.url = url;
+          state.live = true;
+          await saveVault();
+          $("lastSync").textContent = `LAST SYNC: ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+          $("feedbackText").textContent = `Connected and loaded ${state.rows.length} rows.`;
+          render();
+        } catch (e) {
+          state.live = false;
+          $("feedback").classList.add("error");
+          $("feedbackText").textContent = `Sync failed: ${e.message}`;
+          render();
+        }
+      }
+
+      // --- Lock / Unlock Flow ---
+      function updateLockScreenUI() {
+        const hasVault = Boolean(getSavedVault());
+        const hasHash = Boolean(readHashToken());
+        $("hashBanner").hidden = !hasHash;
+        $("resetVaultBtn").hidden = !hasVault;
+        $("toggleSetupUrl").hidden = hasHash;
+        $("setupUrlWrap").hidden = hasVault || hasHash;
+        $("lockSubtitle").textContent = hasHash
+          ? "Decrypt your setup link with your password."
+          : hasVault
+            ? "Enter your password to unlock your encrypted local vault."
+            : "Set a password and optionally connect your private Google Apps Script endpoint.";
+      }
+
+      function showApp() {
+        $("lockScreen").hidden = true;
+        $("appShell").hidden = false;
+        $("target").value = state.target >= 1000 && state.target <= 8000 ? state.target : 2650;
+        $("sheetUrl").value = state.url;
+        if (!state.url) {
+          $("drawer").classList.add("open");
+          $("status").setAttribute("aria-expanded", "true");
+        }
+        render();
+      }
+
+      function lockApp() {
+        state.unlocked = false;
+        state.password = "";
+        state.url = "";
+        state.rows = [];
+        state.active = "";
+        state.live = false;
+        $("sheetUrl").value = "";
+        $("tabs").innerHTML = "";
+        $("meals").innerHTML = "";
+        $("macroRows").innerHTML = "";
+        $("insights").innerHTML = "";
+        $("chart").innerHTML = "";
+        $("archive").innerHTML = "";
+        $("drawer").classList.remove("open");
+        $("status").setAttribute("aria-expanded", "false");
+        $("appShell").hidden = true;
+        $("lockScreen").hidden = false;
+        $("lockPassword").value = "";
+        $("lockErr").textContent = "";
+        updateLockScreenUI();
+        $("lockPassword").focus();
+      }
+
+      $("toggleSetupUrl").addEventListener("click", () => {
+        $("setupUrlWrap").hidden = !$("setupUrlWrap").hidden;
+      });
+
+      $("resetVaultBtn").addEventListener("click", () => {
+        try { localStorage.removeItem(VAULT_KEY); } catch {}
+        $("lockErr").textContent = "Saved vault cleared from this browser.";
+        updateLockScreenUI();
+      });
+
+      $("lockForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const pwd = $("lockPassword").value;
+        if (!pwd) return;
+        $("lockErr").textContent = "";
+        $("unlockBtn").disabled = true;
+
+        try {
+          const hashToken = readHashToken();
+          const savedVault = getSavedVault();
+
+          if (hashToken) {
+            let decoded;
+            try { decoded = await decryptPayload(hashToken, pwd); }
+            catch { throw Error("Incorrect password for this setup link."); }
+            state.password = pwd;
+            state.url = typeof decoded.url === "string" ? decoded.url : "";
+            state.target = Number(decoded.target) >= 1000 && Number(decoded.target) <= 8000 ? Number(decoded.target) : 2650;
+            state.rows = [];
+            state.unlocked = true;
+            history.replaceState(null, "", location.pathname + location.search);
+            await saveVault();
+            showApp();
+            if (state.url) await sync(state.url);
+          } else if (savedVault) {
+            let decoded;
+            try { decoded = await decryptPayload(savedVault, pwd); }
+            catch { throw Error("Incorrect password."); }
+            state.password = pwd;
+            state.url = typeof decoded.url === "string" ? decoded.url : "";
+            state.target = Number(decoded.target) >= 1000 && Number(decoded.target) <= 8000 ? Number(decoded.target) : 2650;
+            state.rows = Array.isArray(decoded.cachedRows) ? decoded.cachedRows : [];
+            state.unlocked = true;
+            showApp();
+            if (state.url) await sync(state.url);
+          } else {
+            const url = $("setupUrl").value.trim();
+            let initialRows = [];
+            let live = false;
+            if (url) {
+              initialRows = await fetchRemoteRows(url, pwd);
+              live = true;
+            }
+            state.password = pwd;
+            state.url = url;
+            state.target = 2650;
+            state.rows = initialRows;
+            state.live = live;
+            state.unlocked = true;
+            await saveVault();
+            showApp();
+            if (live) {
+              $("lastSync").textContent = `LAST SYNC: ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+              $("feedbackText").textContent = `Connected and loaded ${state.rows.length} rows.`;
+            }
+          }
+        } catch (err) {
+          $("lockErr").textContent = err && err.message ? err.message : "Unlock failed.";
+          $("lockPassword").value = "";
+          $("lockPassword").focus();
+        } finally {
+          $("unlockBtn").disabled = false;
+        }
+      });
+
+      // --- App Controls ---
+      $("lockBtn").addEventListener("click", lockApp);
+
+      $("target").addEventListener("change", async () => {
+        const n = Number($("target").value);
+        if (n >= 1000 && n <= 8000) {
+          state.target = n;
+          await saveVault();
+          render();
+        } else {
+          $("target").value = state.target;
+        }
+      });
+
+      $("status").addEventListener("click", () => {
+        const open = $("drawer").classList.toggle("open");
+        $("status").setAttribute("aria-expanded", String(open));
+      });
+
+      $("sync").addEventListener("click", () => sync($("sheetUrl").value.trim()));
+      $("refresh").addEventListener("click", () => sync(state.url));
+
+      $("copyLink").addEventListener("click", async () => {
+        const url = $("sheetUrl").value.trim() || state.url;
+        if (!url) {
+          $("feedback").classList.add("error");
+          $("feedbackText").textContent = "Enter an endpoint URL first before copying a setup link.";
+          return;
+        }
+        const token = await encryptPayload({ url, target: state.target }, state.password);
+        const shareUrl = `${location.origin}${location.pathname}#v=${token}`;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          $("feedback").classList.remove("error");
+          $("feedbackText").textContent = "Encrypted setup link copied! Only your password can decrypt it.";
+        } catch {
+          $("feedback").classList.remove("error");
+          $("feedbackText").textContent = shareUrl;
+        }
+      });
+
+      $("clearConn").addEventListener("click", async () => {
+        state.url = "";
+        state.rows = [];
+        state.live = false;
+        $("sheetUrl").value = "";
+        $("lastSync").textContent = "";
+        $("feedback").classList.remove("error");
+        $("feedbackText").textContent = "Disconnected. Local encrypted cache cleared.";
+        await saveVault();
+        render();
+      });
+
+      $("dateFilter").addEventListener("input", e => { state.dateFilter = e.target.value; render(); });
+      $("search").addEventListener("input", e => { state.query = e.target.value; renderArchive(); });
+
+      updateLockScreenUI();
+    })();
+  </script>
+</body>
+</html>
